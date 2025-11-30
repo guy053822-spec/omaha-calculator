@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#3b82f6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>♠ 奧瑪哈勝率計算器</title>
+    <script src='https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js'></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 16px;
+            color: #1f2937;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 24px;
+        }
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .card h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            color: #1f2937;
+        }
+        .camera-controls {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: white;
+        }
+        .btn-primary { background: #3b82f6; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-secondary { background: #8b5cf6; }
+        .btn-secondary:hover { background: #7c3aed; }
+        .btn-success { background: #10b981; }
+        .btn-success:hover { background: #059669; }
+        .btn-danger { background: #ef4444; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .cards-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+            min-height: 100px;
+        }
+        .playing-card {
+            width: 70px;
+            height: 100px;
+            border: 3px solid;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: white;
+        }
+        .playing-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        .hole-card { border-color: #3b82f6; }
+        .community-card { border-color: #10b981; }
+        .card-red { color: #dc2626; }
+        .card-black { color: #1f2937; }
+        .card-selector {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 6px;
+            margin-top: 12px;
+        }
+        .card-btn {
+            padding: 8px 4px;
+            border: 1px solid #e5e7eb;
+            border-radius: 4px;
+            background: #f9fafb;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .card-btn:hover {
+            background: #e0e7ff;
+            border-color: #6366f1;
+        }
+        .result-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .result-main {
+            font-size: 48px;
+            font-weight: bold;
+            margin: 16px 0;
+        }
+        .result-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-top: 20px;
+        }
+        .stat-box {
+            background: rgba(255,255,255,0.2);
+            padding: 12px;
+            border-radius: 8px;
+        }
+        .stat-label {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            margin-top: 4px;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #6b7280;
+        }
+        .spinner {
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 12px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        #videoPreview {
+            width: 100%;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+        .hidden { display: none; }
+        .stage-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            background: #8b5cf6;
+            color: white;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        .alert {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+        .alert-info {
+            background: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #3b82f6;
+        }
+        .alert-warning {
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #f59e0b;
+        }
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 1px solid #10b981;
+        }
+        .progress-bar {
+            height: 6px;
+            background: #e5e7eb;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+        .progress-fill {
+            height: 100%;
+            background: #3b82f6;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>♠ 奧瑪哈勝率計算器 ♠</h1>
+            <p>即時掃描牌桌自動計算勝率 — 六人桌</p>
+        </div>
+
+        <!-- HTTPS 警告 -->
+        <div id="httpsWarning" class="card hidden">
+            <div class="alert alert-warning">
+                <strong>⚠️ 相機權限問題</strong>
+                <p style="margin-top: 8px; font-size: 14px;">瀏覽器需要 HTTPS 或 localhost 才能存取相機。請使用以下方式：</p>
+                <ul style="margin-top: 8px; padding-left: 20px; font-size: 14px;">
+                    <li>改用「上傳照片」功能（不需要 HTTPS）</li>
+                    <li>或將網頁部署到 HTTPS 網站（如 GitHub Pages）</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 相機掃描區 -->
+        <div class="card">
+            <h2>📷 掃描社區牌</h2>
+            <video id="videoPreview" class="hidden" autoplay playsinline></video>
+            <div id="cameraControls" class="camera-controls">
+                <button class="btn btn-primary" onclick="startCamera()">開啟相機</button>
+                <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">上傳照片</button>
+            </div>
+            <div id="cameraActiveControls" class="camera-controls hidden">
+                <button class="btn btn-success" onclick="captureAndDetect()">拍照並辨識</button>
+                <button class="btn btn-danger" onclick="stopCamera()">關閉</button>
+            </div>
+            <input type="file" id="fileInput" accept="image/*" onchange="handleFileUpload(event)">
+            <div id="detectionStatus"></div>
+        </div>
+
+        <!-- 社區牌顯示 -->
+        <div class="card">
+            <h2>社區牌 <span id="commCount">(0/5)</span> <span class="stage-badge" id="stageBadge">翻前</span></h2>
+            <div id="communityCards" class="cards-container"></div>
+        </div>
+
+        <!-- 手牌輸入 -->
+        <div class="card">
+            <h2>你的手牌 <span id="holeCount">(0/4)</span></h2>
+            <div id="holeCards" class="cards-container"></div>
+            <div id="cardSelector" class="card-selector"></div>
+        </div>
+
+        <!-- 計算按鈕 -->
+        <button id="calculateBtn" class="btn btn-success" style="width: 100%; padding: 16px; font-size: 18px;" onclick="calculateWinRate()" disabled>
+            計算勝率
+        </button>
+
+        <!-- 結果顯示 -->
+        <div id="resultCard" class="card hidden">
+            <div class="result-box">
+                <div class="result-main" id="winRate">--</div>
+                <div>勝率</div>
+                <div class="result-stats">
+                    <div class="stat-box">
+                        <div class="stat-label">贏</div>
+                        <div class="stat-value" id="winPercent">--</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">平手</div>
+                        <div class="stat-value" id="tiePercent">--</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">輸</div>
+                        <div class="stat-value" id="lossPercent">--</div>
+                    </div>
+                </div>
+                <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.3);">
+                    <div style="font-size: 14px; opacity: 0.9;">最佳牌型</div>
+                    <div style="font-size: 20px; font-weight: bold; margin-top: 4px;" id="bestHand">--</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== 卡牌引擎 ==========
+        const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
+        const SUITS = ['♠', '♥', '♦', '♣'];
+        
+        let holeCards = [];
+        let communityCards = [];
+        let videoStream = null;
+
+        // 初始化卡牌選擇器
+        function initCardSelector() {
+            const selector = document.getElementById('cardSelector');
+            const usedCards = [...holeCards, ...communityCards];
+            
+            selector.innerHTML = '';
+            RANKS.forEach(rank => {
+                SUITS.forEach(suit => {
+                    const isUsed = usedCards.some(c => c.rank === rank && c.suit === suit);
+                    if (!isUsed && holeCards.length < 4) {
+                        const btn = document.createElement('button');
+                        btn.className = 'card-btn';
+                        btn.textContent = rank + suit;
+                        btn.onclick = () => addHoleCard(rank, suit);
+                        selector.appendChild(btn);
+                    }
+                });
+            });
+        }
+
+        function addHoleCard(rank, suit) {
+            if (holeCards.length < 4) {
+                holeCards.push({ rank, suit });
+                updateDisplay();
+            }
+        }
+
+        function removeCard(type, index) {
+            if (type === 'hole') {
+                holeCards.splice(index, 1);
+            } else {
+                communityCards.splice(index, 1);
+            }
+            updateDisplay();
+        }
+
+        function renderCard(card, type, index) {
+            const isRed = card.suit === '♥' || card.suit === '♦';
+            return `<div class="playing-card ${type}-card ${isRed ? 'card-red' : 'card-black'}" onclick="removeCard('${type}', ${index})">
+                ${card.rank}${card.suit}
+            </div>`;
+        }
+
+        function updateDisplay() {
+            document.getElementById('holeCards').innerHTML = holeCards.map((c, i) => renderCard(c, 'hole', i)).join('');
+            document.getElementById('communityCards').innerHTML = communityCards.map((c, i) => renderCard(c, 'community', i)).join('');
+            
+            document.getElementById('holeCount').textContent = `(${holeCards.length}/4)`;
+            document.getElementById('commCount').textContent = `(${communityCards.length}/5)`;
+            
+            const stages = ['翻前', '翻前', '翻前', '翻牌', '轉牌', '河牌'];
+            document.getElementById('stageBadge').textContent = stages[communityCards.length];
+            
+            document.getElementById('calculateBtn').disabled = !(holeCards.length === 4 && communityCards.length === 5);
+            
+            initCardSelector();
+        }
+
+        // ========== 相機功能 ==========
+        async function startCamera() {
+            try {
+                videoStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' } 
+                });
+                const video = document.getElementById('videoPreview');
+                video.srcObject = videoStream;
+                video.classList.remove('hidden');
+                document.getElementById('cameraControls').classList.add('hidden');
+                document.getElementById('cameraActiveControls').classList.remove('hidden');
+                document.getElementById('httpsWarning').classList.add('hidden');
+            } catch (err) {
+                console.error('相機錯誤:', err);
+                document.getElementById('httpsWarning').classList.remove('hidden');
+                alert('無法開啟相機。請確保：\n1. 使用 HTTPS 或 localhost\n2. 已授予相機權限\n3. 或改用「上傳照片」功能');
+            }
+        }
+
+        function stopCamera() {
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                document.getElementById('videoPreview').classList.add('hidden');
+                document.getElementById('cameraControls').classList.remove('hidden');
+                document.getElementById('cameraActiveControls').classList.add('hidden');
+            }
+        }
+
+        async function captureAndDetect() {
+            const video = document.getElementById('videoPreview');
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            
+            const imageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            await detectCardsWithOCR(imageDataUrl);
+            stopCamera();
+        }
+
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                await detectCardsWithOCR(e.target.result);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ========== Tesseract OCR 辨識 ==========
+        async function detectCardsWithOCR(imageData) {
+            const statusDiv = document.getElementById('detectionStatus');
+            statusDiv.innerHTML = `
+                <div class="alert alert-info">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <span>🔍 正在辨識卡牌...</span>
+                        <span id="ocrProgress">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+            `;
+            
+            try {
+                const worker = await Tesseract.createWorker({
+                    logger: m => {
+                        if (m.status === 'recognizing text') {
+                            const progress = Math.round(m.progress * 100);
+                            document.getElementById('ocrProgress').textContent = progress + '%';
+                            document.getElementById('progressFill').style.width = progress + '%';
+                        }
+                    }
+                });
+                
+                await worker.loadLanguage('eng');
+                await worker.initialize('eng');
+                
+                const { data: { text } } = await worker.recognize(imageData);
+                await worker.terminate();
+                
+                console.log('OCR 辨識結果:', text);
+                
+                const detected = extractCardsFromText(text);
+                
+                if (detected.length > 0) {
+                    communityCards = detected.slice(0, 5);
+                    updateDisplay();
+                    statusDiv.innerHTML = `
+                        <div class="alert alert-success">
+                            ✓ 已成功辨識 ${communityCards.length} 張社區牌！
+                        </div>
+                    `;
+                } else {
+                    statusDiv.innerHTML = `
+                        <div class="alert alert-warning">
+                            ⚠️ 未能辨識到卡牌。請確保：<br>
+                            • 卡牌清晰可見<br>
+                            • 光線充足<br>
+                            • 卡牌上有清楚的點數和花色<br>
+                            或手動選擇卡牌
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('OCR 錯誤:', error);
+                statusDiv.innerHTML = `
+                    <div class="alert alert-warning">
+                        ⚠️ 辨識失敗，請重試或手動選擇卡牌
+                    </div>
+                `;
+            }
+        }
+
+        function extractCardsFromText(text) {
+            const cards = [];
+            const normalized = text.toUpperCase().replace(/\s+/g, ' ');
+            
+            // 定義卡牌模式
+            const rankPatterns = {
+                'ACE': 'A', 'KING': 'K', 'QUEEN': 'Q', 'JACK': 'J',
+                '10': 'T', '9': '9', '8': '8', '7': '7', '6': '6',
+                '5': '5', '4': '4', '3': '3', '2': '2',
+                'A': 'A', 'K': 'K', 'Q': 'Q', 'J': 'J', 'T': 'T'
+            };
+            
+            const suitPatterns = {
+                'SPADE': '♠', 'SPADES': '♠', 'S': '♠', '♠': '♠',
+                'HEART': '♥', 'HEARTS': '♥', 'H': '♥', '♥': '♥',
+                'DIAMOND': '♦', 'DIAMONDS': '♦', 'D': '♦', '♦': '♦',
+                'CLUB': '♣', 'CLUBS': '♣', 'C': '♣', '♣': '♣'
+            };
+            
+            const seen = new Set();
+            
+            // 尋找所有可能的卡牌組合
+            for (const [rankText, rank] of Object.entries(rankPatterns)) {
+                for (const [suitText, suit] of Object.entries(suitPatterns)) {
+                    const patterns = [
+                        new RegExp(`${rankText}\\s*${suitText}`, 'gi'),
+                        new RegExp(`${rankText}\\s*OF\\s*${suitText}`, 'gi')
+                    ];
+                    
+                    for (const pattern of patterns) {
+                        if (pattern.test(normalized)) {
+                            const key = rank + suit;
+                            if (!seen.has(key) && RANKS.includes(rank)) {
+                                seen.add(key);
+                                cards.push({ rank, suit });
+                            }
+                        }
+                    }
+                }
+            }
+            
+            return cards;
+        }
+
+        // ========== 牌力評估 ==========
+        function getRankValue(rank) {
+            const values = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, 'T': 10, 'J': 11, 'Q': 12, 'K': 13, 'A': 14 };
+            return values[rank];
+        }
+
+        function evaluateHand(hole, comm) {
+            if (hole.length !== 4 || comm.length !== 5) return { strength: 0, type: 'Incomplete' };
+            
+            let maxStrength = 0;
+            let bestType = 'High Card';
+            
+            for (let i = 0; i < 4; i++) {
+                for (let j = i + 1; j < 4; j++) {
+                    for (let k = 0; k < 5; k++) {
+                        for (let l = k + 1; l < 5; l++) {
+                            for (let m = l + 1; m < 5; m++) {
+                                const five = [hole[i], hole[j], comm[k], comm[l], comm[m]];
+                                const result = evaluateFive(five);
+                                if (result.strength > maxStrength) {
+                                    maxStrength = result.strength;
+                                    bestType = result.type;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return { strength: maxStrength, type: bestType };
+        }
+
+        function evaluateFive(cards) {
+            const ranks = cards.map(c => getRankValue(c.rank)).sort((a, b) => b - a);
+            const suits = cards.map(c => c.suit);
+            const counts = {};
+            ranks.forEach(r => counts[r] = (counts[r] || 0) + 1);
+            
+            const isFlush = suits.every(s => s === suits[0]);
+            const isStraight = (ranks[0] - ranks[4] === 4) || (ranks[0] === 14 && ranks[1] === 5);
+            const vals = Object.values(counts);
+            
+            if (isFlush && isStraight && ranks[0] === 14) return { strength: 10000000, type: 'Royal Flush' };
+            if (isFlush && isStraight) return { strength: 9000000, type: 'Straight Flush' };
+            if (vals.includes(4)) return { strength: 8000000, type: 'Four of a Kind' };
+            if (vals.includes(3) && vals.includes(2)) return { strength: 7000000, type: 'Full House' };
+            if (isFlush) return { strength: 6000000, type: 'Flush' };
+            if (isStraight) return { strength: 5000000, type: 'Straight' };
+            if (vals.includes(3)) return { strength: 4000000, type: 'Three of a Kind' };
+            if (vals.filter(v => v === 2).length === 2) return { strength: 3000000, type: 'Two Pair' };
+            if (vals.includes(2)) return { strength: 2000000, type: 'One Pair' };
+            return { strength: 1000000, type: 'High Card' };
+        }
+
+        // ========== 勝率計算 ==========
+        function calculateWinRate() {
+            document.getElementById('resultCard').classList.add('hidden');
+            document.getElementById('calculateBtn').innerHTML = '<div class="spinner" style="width: 24px; height: 24px; border-width: 2px; display: inline-block; margin-right: 8px;"></div>計算中...';
+            document.getElementById('calculateBtn').disabled = true;
+            
+            setTimeout(() => {
+                const iterations = 5000;
+                const playerHand = evaluateHand(holeCards, communityCards);
+                const allCards = [];
+                RANKS.forEach(r => SUITS.forEach(s => allCards.push({ rank: r, suit: s })));
+                
+                const used = [...holeCards, ...communityCards];
+                const available = allCards.filter(c => !used.some(u => u.rank === c.rank && u.suit === c.suit));
+                
+                let wins = 0, ties = 0, losses = 0;
+                
+                for (let i = 0; i < iterations; i++) {
+                    const shuffled = [...available].sort(() => Math.random() - 0.5);
+                    let playerWins = true;
+                    let isTie = false;
+                    
+                    for (let opp = 0; opp < 5; opp++) {
+                        if (opp * 4 + 3 >= shuffled.length) break;
+                        const oppHole = shuffled.slice(opp * 4, opp * 4 + 4);
+                        const oppHand = evaluateHand(oppHole, communityCards);
+                        
+                        if (oppHand.strength > playerHand.strength) {
+                            playerWins = false;
+                            break;
+                        } else if (oppHand.strength === playerHand.strength) {
+                            isTie = true;
+                        }
+                    }
+                    
+                    if (!playerWins && !isTie) losses++;
+                    else if (isTie) ties++;
+                    else wins++;
+                }
+                
+                const winPct = (wins / iterations * 100).toFixed(2);
+                const tiePct = (ties / iterations * 100).toFixed(2);
+                const lossPct = (losses / iterations * 100).toFixed(2);
+                
+                document.getElementById('winRate').textContent = winPct + '%';
+                document.getElementById('winPercent').textContent = winPct + '%';
+                document.getElementById('tiePercent').textContent = tiePct + '%';
+                document.getElementById('lossPercent').textContent = lossPct + '%';
+                document.getElementById('bestHand').textContent = playerHand.type;
+                document.getElementById('resultCard').classList.remove('hidden');
+                
+                document.getElementById('calculateBtn').innerHTML = '計算勝率';
+                document.getElementById('calculateBtn').disabled = false;
+            }, 100);
+        }
+
+        // 初始化
+        updateDisplay();
+    </script>
+</body>
+</html>
